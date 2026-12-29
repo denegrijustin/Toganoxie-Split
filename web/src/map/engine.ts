@@ -108,10 +108,12 @@ export function start(el: HTMLElement) {
 // so a zoom right after a tap also takes back any pin that tap dropped.
 function gestures() {
   let first: { at: number; placed: boolean; back?: () => void } | null = null, timer = 0;
-  const cancel = () => { if (!first || performance.now() - first.at > 560) return; clearTimeout(timer); const f = first; first = null; if (f.placed) f.back?.(); };
-  map.on('zoomstart', cancel);
+  // Times come from the touch itself, not from when the code runs, so a busy phone cannot turn a double-tap into two taps.
+  const when = (e?: Event) => e?.timeStamp ?? performance.now();
+  const cancel = (at: number) => { if (!first || at - first.at > 560) return; clearTimeout(timer); const f = first; first = null; if (f.placed) f.back?.(); };
+  map.on('zoomstart', e => cancel(when(e.originalEvent)));
   map.on('click', e => {
-    if (first && performance.now() - first.at < 500) return cancel(); const f: NonNullable<typeof first> = (first = { at: performance.now(), placed: false });
+    const at = when(e.originalEvent); if (first && at - first.at < 500) return cancel(at); const f: NonNullable<typeof first> = (first = { at, placed: false });
     const r = Object.assign(document.createElement('div'), { className: 'ring' }); r.style.left = e.point.x + 'px'; r.style.top = e.point.y + 'px'; document.body.append(r); setTimeout(() => r.remove(), 500);
     timer = window.setTimeout(() => { f.placed = true; f.back = unpick(); pickPoint(e.lngLat.lat, e.lngLat.lng); }, 280);
   });
