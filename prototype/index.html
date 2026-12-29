@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6f3">
+<title>Weather map prototype</title>
+</head>
+<body>
+<a class="skip" href="#modes">Skip to controls</a>
+<main id="map" aria-label="Weather map. Use arrow keys to move, plus and minus to zoom, Enter to pick the center of the map."></main>
+<div id="divider" hidden role="slider" tabindex="0" aria-label="Compare divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span class="tagA"></span><i aria-hidden="true"></i><span class="tagB"></span></div>
+<div id="notice" role="status" aria-live="polite"></div>
+<button id="undo" class="float" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6v1"/></svg>Undo</button>
+
+<section id="sheet" aria-label="Details" data-pos="hidden" inert>
+  <div id="grip"><button id="gripBtn" aria-label="Expand details"><i></i></button>
+    <div id="sheetHead"></div>
+    <button id="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div id="sheetBody" tabindex="-1"></div>
+</section>
+
+<section id="dock" aria-label="Map controls">
+  <div class="row tools">
+    <button id="searchBtn" aria-label="Search for a place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button id="locBtn" aria-label="Use my location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 4-7 17-2.5-7.5L3 11z"/></svg></button>
+    <button id="layerBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5zM3 14l9 5 9-5"/></svg><span id="layerName"></span></button>
+    <button id="modelBtn" class="nerd"><span id="modelName"></span></button>
+  </div>
+  <div id="legend" role="img"></div>
+  <div class="row time">
+    <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M8 5v14l11-7z"/><path class="p2" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
+    <div class="timeCol">
+      <div class="stamp"><strong id="when"></strong><span id="src"></span></div>
+      <div id="scrub"><canvas id="ticks" aria-hidden="true"></canvas><input id="range" type="range" min="0" max="0" value="0" step="1" aria-label="Time"></div>
+    </div>
+  </div>
+  <nav id="modes" aria-label="Mode">
+    <button data-mode="easy">Easy</button><button data-mode="nerd">Nerd</button><button id="helpBtn" aria-pressed="false">Help Me Understand</button>
+  </nav>
+</section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
