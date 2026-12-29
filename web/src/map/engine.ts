@@ -5,6 +5,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import type { Feature, FeatureCollection } from 'geojson';
 import { style, WEATHER_BELOW, OUTLINES_BELOW } from './style';
 import { LAYERS, ALERT_STYLE, type LayerId } from '../lib/layers';
+import { nextDensity, saveDensity, savedDensity } from '../lib/density';
 import { get, subscribe, type State } from '../lib/store';
 
 import { framesOf, shownTime, pickPoint, unpick, say } from '../lib/actions';
@@ -98,13 +99,14 @@ export const moveTo = (c: { center: [number, number]; zoom: number }) => map.eas
 export const w = ((window as unknown as { __wx: Record<string, unknown> }).__wx = { get } as Record<string, unknown>); // read by tools/check.mjs
 export function start(el: HTMLElement) {
   if (map) return; const p = get().place;
-  map = new maplibregl.Map({ container: el, style: style(location.origin), ...(p ? { center: [p.lng, p.lat] as [number, number], zoom: 7.5 } : HOME), minZoom: 2.6, maxZoom: 14, pixelRatio: Math.min(devicePixelRatio, 2), dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: 0 });
+  map = new maplibregl.Map({ container: el, style: style(location.origin), ...(p ? { center: [p.lng, p.lat] as [number, number], zoom: 7.5 } : HOME), minZoom: 2.6, maxZoom: 14, pixelRatio: density.ratio, dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: 0 });
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation(); map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right'); marker = new maplibregl.Marker({ element: pin }); w.map = map;
   if (p) marker.setLngLat([p.lng, p.lat]).addTo(map);
   const base = fetch('/data/base.json').then(r => r.json()).then((t: Topology) => ({ type: 'FeatureCollection' as const, features: Object.keys(t.objects).flatMap(k => (feature(t, t.objects[k] as GeometryCollection) as FeatureCollection).features.map((f): Feature => ({ ...f, properties: { k } }))) }));
   map.once('style.load', async () => { addFlat(); draw(); const s = get(); if (s.mapAlerts) setData('alerts', s.mapAlerts.data); try { setData('base', await base); map.once('idle', () => { w.idle = performance.now(); }); const seen = () => { if (map.queryRenderedFeatures({ layers: ['base-land', 'land-close'] }).length && !w.usable) { w.usable = performance.now(); map.off('render', seen); } }; map.on('render', seen); } catch { say('The basemap did not load. Check your connection.'); } });
   map.on('error', e => { const id = (e as unknown as { sourceId?: string }).sourceId; if (id && rasters.has(id)) failed.add(id); else if (id === 'omt' && map.getZoom() >= 7) say('Street detail is not loading right now. Weather and state maps still work.'); });
   map.on('movestart', () => { moving = true; soften(); }); map.on('moveend', () => { moving = false; sharpen(); });
+  watchSpeed();
   gestures();
   subscribe((s, b) => {
     if (b.playing && !s.playing) sharpen();
@@ -114,6 +116,22 @@ export function start(el: HTMLElement) {
     if (s.opacity !== b.opacity && shown) map.setPaintProperty(shown, 'raster-opacity', s.opacity);
     if (s.opacity !== b.opacity || s.outlines !== b.outlines) flat(LAYERS[s.layer].wms ? null : s.layer);
     if (s.layer !== b.layer || s.noaaColors !== b.noaaColors || shownTime(s) !== shownTime(b) || (s.layer === 'alerts' && s.mapAlerts !== b.mapAlerts) || (s.layer === 'outlook' && s.outlooks !== b.outlooks)) if (!s.playing) draw();
+  });
+}
+
+// ---- measures every pan and zoom, and lowers the map's density if this phone is slow ----
+let density = savedDensity(devicePixelRatio);
+function watchSpeed() {
+  let on = false, n = 0, start = 0, last = 0, worst = 0, touching = false, apply = 0; w.density = density.ratio;
+  const el = map.getCanvasContainer(); for (const e of ['touchstart', 'touchend', 'touchcancel']) el.addEventListener(e, x => { touching = (x as TouchEvent).touches.length > 0; }, { passive: true });
+  const tick = (t: number) => { if (!on) return; if (last) { n++; worst = Math.max(worst, t - last); } else start = t; last = t; requestAnimationFrame(tick); };
+  const change = () => { // only while nothing moves, and redrawn at once so the map never flashes
+    clearTimeout(apply); apply = window.setTimeout(() => { if (map.getPixelRatio() === density.ratio) return; if (moving || touching || map.isMoving()) return change(); map.setPixelRatio(density.ratio); map.redraw(); w.density = density.ratio; }, 400);
+  };
+  map.on('movestart', () => { if (!on) { on = true; n = last = worst = 0; requestAnimationFrame(tick); } });
+  map.on('moveend', () => {
+    on = false; const ms = last - start; if (ms < 350 || worst > 1500 || document.hidden || performance.now() < 4000) return; // too short, interrupted, or still loading
+    const was = density; density = nextDensity(density, n / ms * 1000); if (density.ratio !== was.ratio || density.locked !== was.locked) { saveDensity(density); change(); }
   });
 }
 

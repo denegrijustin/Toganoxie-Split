@@ -31,12 +31,27 @@ One run each, on the same machine. At 1x density there was no gain: cached steps
 - **Map drawn at 2x density at most.** This gave nearly all of the speedup. Street names are slightly softer on 3x phones.
 - **Radar at half detail while the map or the time moves**, then full detail once still. Frame time barely changed here, but it sends about 40% less image data to the graphics chip in a pan and 75% less while scrubbing time. Each block keeps its strongest echo, so storms never look weaker. No extra downloads.
 
-A real phone decides whether the targets are met. If they are still missed, the next step is to lower the map's density further on phones that measure slow.
+## Update: lower map density on slow phones
+
+The map now times every pan and zoom. Two in a row under 45 fps lower its density from 2x to 1.5x, then to 1x. If that does not speed it up by 15%, it goes back to the sharper setting and stays there. The choice is remembered for a week. Fast phones keep 2x.
+
+Emulated 3x phone with no graphics chip, after settling at 1x:
+
+| Measure | At 2x | Settled at 1x |
+|---|---|---|
+| Cached time step (target 100 ms) | 104 to 256 ms | 47 to 168 ms over 9 steps, 4 over: **still missed** |
+| Easy/Nerd switch (target 100 ms) | 135 ms, missed | 42 to 44 ms, met |
+| Pan and zoom | 10 fps | 19 to 22 fps, **not valid without a graphics chip** |
+
+The change showed no blank frame in 201 recorded frames, and the map did not move. Names are softer at 1x but readable.
+
+There is no lower density worth using. A real phone decides whether the remaining targets are met. The `?fps` readout also shows the density the phone settled on.
 
 ## Also checked
 
 - 36 gesture and layout checks in both modes, 7 failure checks, and 5 Refresh checks.
-- 20 unit tests: units, time zones, valid times, wording, alert order, radar colors, search.
+- 4 checks that a slow phone lowers its density without a flash or a jump.
+- 23 unit tests: units, time zones, valid times, wording, alert order, radar colors, search.
 - 83 of 83 forecast temperatures match the official weather.gov pages (Olathe, Seattle, Miami, Denver, Boston, Phoenix).
 - All 1,786 zones in the live national alert feed were found in the built-in zone shapes.
 - Radar colors are within 1 dBZ of raw MRMS data from 3 to about 35 dBZ. **50 dBZ and up is unconfirmed**: no storm that strong was active. NOAA's printed legend reads about 2.5 dBZ low, so it is not used.
