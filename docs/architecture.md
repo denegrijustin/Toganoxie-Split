@@ -1,28 +1,68 @@
 # Architecture proposal
 
-Status: **proposed, waiting for approval.**
+Status: **owner's answers recorded December 29, 2026. Phase 1 is waiting for approval.**
+
+## Owner's answers
+
+| Question | Answer |
+|---|---|
+| Audience | Free and public |
+| Processing server | No paid server. A computer the owner has, from Phase 2 |
+| Cloudflare | Free plan only |
+| Help Me Understand | AI model, at most $10 a month, then written rules |
+| Coverage | Lower 48 first for model and radar layers |
+| Ensembles | Every member |
+
+## What that changes
 
 ```
-NOAA buckets / NOMADS ──> Python processor (small server) ──> R2 (value tiles, run lists)
-                                                                  │
-api.weather.gov, SPC ───────────> Cloudflare Worker (typed API, cache) ──> Web app (PWA) ──> iOS later
+Phase 1:  NOAA (forecast, alerts, radar, outlooks) ──> the phone directly
+          Cloudflare static files ──> app, basemap, zone shapes, place list
+
+Phase 2:  NOAA buckets / NOMADS ──> owner's computer (Python) ──> R2 ──> the phone
+Phase 4:  the phone ──> one small Worker (holds the AI key, enforces the cap)
 ```
+
+1. **The phone asks NOAA directly wherever NOAA allows it.** The free Workers plan stops at 100,000 requests a day and 10 ms of CPU per request, and the national alert list is 3.9 MB. Static files are free and unlimited, so almost everything is a static file.
+2. **Phase 1 radar uses NOAA's ready-made images, recolored on the phone** with a color-blind-safe palette. To be proven early in Phase 1.
+3. **Use a separate Cloudflare account.** Free limits are shared by everything in one account, so a busy storm day could otherwise affect elskatemm.com.
+4. **The owner's computer only makes outgoing connections.** It uploads finished files with a key that can write to one bucket. Nothing on the home network is opened. If it is off, model maps show their age and then a clear "not updating" message. The NWS forecast, alerts and radar keep working.
+5. **Fewer, bigger files in R2.** The free tier is 10 GB stored and 1 million writes a month. One file per run and variable, read in pieces, replaces thousands of tiles. Old runs are deleted quickly. The full design below would exceed both limits.
+
+## Ensemble members and home internet
+
+Measured on one GEFS member file: temperature, wind, gust, rain and CAPE take 3.6 MB per time step.
+
+| Plan for GEFS alone (31 members, 81 steps to 10 days) | Download |
+|---|---|
+| All four runs a day | about 37 GB a day, 1.1 TB a month |
+| One run a day | about 9 GB a day, 0.3 TB a month |
+
+AIGEFS would be of similar size. Many home plans cap at around 1 TB a month. Proposal: show every member as lines on the chart for a tapped place, and map the average and spread. Start with one or two runs a day. Decide in Phase 3 from measurements on the real computer.
+
+## Still needed from the owner
+
+- Before Phase 2: which computer (system, processor, memory, free disk), whether it can stay on, and the internet plan's speed and data cap.
+- Before any preview: a separate Cloudflare account.
+- Before Phase 4: which AI model, and a key stored only as a Worker secret.
 
 ## Decisions
+
+Items changed by the answers above are marked.
 
 | Topic | Proposal | Why |
 |---|---|---|
 | Web | React, Vite, TypeScript, MapLibre GL, PWA | As you asked. The map stays outside React so panel updates never cause map stutter |
 | Map tiles | **Values, not pictures.** Each pixel stores the number and the phone's GPU colors it | One download gives color, tap-to-read, swipe, difference and color-blind palettes. Proven in the prototype |
-| Processor | Python on one small server in AWS us-east-1 | It must run every few minutes and hold a grid in memory (Workers cap at 128 MB). NOAA's main buckets are there |
+| Processor | **Changed:** Python on the owner's computer, from Phase 2 | It must run every few minutes and hold a grid in memory, which a Worker cannot |
 | Point charts | A second copy of each run arranged by place | A meteogram becomes one small read. The prototype downloads up to 45 images, which is too slow on 4G |
 | Basemap | US extract stored in our R2, plus Census city names | No third-party outage. The free tiles omit Kansas City at regional zoom |
-| Alerts | Worker joins alerts to zone shapes and simplifies them | NOAA's shape service took 3 to 12 s |
+| Alerts | **Changed:** the phone joins live alerts to zone shapes stored as static files | NOAA's shape service took 3 to 12 s |
 | Search | Census place list on the device | Instant, free, private |
 | Contract | One OpenAPI file generates TypeScript now and Swift later | Web and iOS share the backend |
-| Help text | Written rules filled from on-screen values | It can only describe what is displayed. An AI version is question 3 |
+| Help text | **Changed:** AI, given only the values on screen, with written rules as the fallback | Numbers in each answer are checked against the screen, and a mismatch shows the written rules instead. Answers for the same screen are reused |
 
-API: `/v1/point`, `/v1/alerts`, `/v1/layers`, `/v1/runs`, `/v1/tiles/{model}/{run}/{var}/{hour}/{z}/{x}/{y}`, `/v1/series`. Every response carries `source`, `run`, `validTime`, `fetchedAt` and `status` (`ok`, `delayed`, `missing`).
+**Changed:** the typed contract stays, but most paths are static files or direct NOAA calls. API: `/v1/point`, `/v1/alerts`, `/v1/layers`, `/v1/runs`, `/v1/tiles/{model}/{run}/{var}/{hour}/{z}/{x}/{y}`, `/v1/series`. Every response carries `source`, `run`, `validTime`, `fetchedAt` and `status` (`ok`, `delayed`, `missing`).
 
 A run is published only when complete. If a newer run is late, the last good one stays up with its age.
 
@@ -37,33 +77,27 @@ A run is published only when complete. If a newer run is late, the last good one
 
 ## Monthly cost estimate
 
-Prices were read from Cloudflare and AWS on December 29, 2026. Volumes are estimates.
-
-| Item | Phase 1 (no models) | All models, small audience | All models, 10,000 daily users |
+| Item | Phase 1 | Phases 2 and 3 | Phase 4 on |
 |---|---|---|---|
-| Cloudflare Workers | $5 | $5 | about $20 |
-| R2 storage and requests | $0 to 1 | $1 to 4 | $5 to 15 |
-| Processing server | $12 (2 CPU, 2 GB) | $24 to 84 (2 CPU, 4 GB to 4 CPU, 16 GB) | $84 |
-| **Total** | **about $18** | **about $30 to 95** | **about $110 to 120** |
+| Cloudflare Workers and static files | $0 | $0 | $0 |
+| R2 storage | $0 | $0 if kept inside the free 10 GB, then $0.0185 per GB | same |
+| Processing | none | Electricity and home internet | same |
+| AI explanations | none | none | up to $10 |
+| **Total** | **$0** | **about $0 plus electricity** | **up to about $10 plus electricity** |
 
-Basis:
+A domain name, if wanted, is extra.
+
+### Sizing for all ten models
 
 - About 53,000 fields a day across all ten models, using means and spreads for ensembles. At the measured 1.1 MB per field, that is about 60 GB a day in.
 - The sample took 0.055 s of processing per field at reduced size. I assume 0.5 s at full size, or about 7.5 CPU-hours a day.
-- About 27 GB a day out, kept for 2 days. The server plan's transfer allowance is not verified.
-- Storing every ensemble member would multiply processing several times. See question 5.
+- About 27 GB a day out, kept for 2 days. This is above the free storage limit, so shorter retention or fewer models are needed.
+- This counts averages and spreads only. Members are extra (see above).
 - NOAA data is free. An Apple developer account is extra in Phase 6.
 
 ## Risks
 
+0. Model maps depend on one home computer and connection.
 1. NOMADS moves in January 2027 and its new limits are unknown. It is the only HGEFS source.
 2. Speed on a real mid-range phone is not measured yet.
 3. NBM percentiles arrive about 7.6 h after the run. Easy mode should use NBM core spread and ensembles for confidence, and percentiles only when fresh.
-
-## Questions
-
-1. **Audience:** private, free to the public, or commercial?
-2. **Server and budget:** is one small AWS server at $24 to $84 a month acceptable?
-3. **Help Me Understand:** written rules only, or an AI model too (adds cost and a key, and needs checks against invention)?
-4. **Coverage:** lower 48 first, or Alaska, Hawaii and Puerto Rico from the start?
-5. **Ensembles:** mean and spread, or every member?

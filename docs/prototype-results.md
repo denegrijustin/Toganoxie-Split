@@ -21,6 +21,6 @@ The formal acceptance test belongs to Phase 1.
 - Compare uses the swipe divider on all screens. Side-by-side maps on large screens are not built.
 - No soundings, run history, offline install or ensemble data.
 - Sample layers cover the lower 48 only, 42 hours, one run. Rain and snow are 6-hour totals.
-- Radar and satellite use NOAA's ready-made images. The radar colors are NOAA's and are **not** color-blind safe; our own tiles fix that in Phase 1.
+- Radar and satellite use NOAA's ready-made images. The radar colors are NOAA's and are **not** color-blind safe; recoloring on the phone should fix that in Phase 1.
 - Only warnings are outlined on the map. Tapping a place shows every alert.
 - Screen readers and iPhone Safari have not been tested.
