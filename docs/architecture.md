@@ -29,6 +29,8 @@ Phase 4:  the phone ──> one small Worker (holds the AI key, enforces the cap
 4. **The owner's computer only makes outgoing connections.** It uploads finished files with a key that can write to one bucket. Nothing on the home network is opened. If it is off, model maps show their age and then a clear "not updating" message. The NWS forecast, alerts and radar keep working.
 5. **Fewer, bigger files in R2.** The free tier is 10 GB stored and 1 million writes a month. One file per run and variable, read in pieces, replaces thousands of tiles. Old runs are deleted quickly. The full design below would exceed both limits.
 
+6. **Refresh is a button, not a background task.** One tap checks every source the app uses, loads anything newer, and otherwise says "No new data" with the latest time. For models it will list each one's newest processed run. The owner's computer still has to watch for new runs, or be told to by the button, which Phase 2 must decide. Official alerts are the exception: they are checked automatically while the app is open.
+
 ## Ensemble members and home internet
 
 Measured on one GEFS member file: temperature, wind, gust, rain and CAPE take 3.6 MB per time step.

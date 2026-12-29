@@ -1,0 +1,10 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './styles.css';
+import { createRoot } from 'react-dom/client';
+import { App } from './ui/App';
+import { start } from './map/engine';
+import { boot } from './lib/actions';
+start(document.getElementById('map')!);
+createRoot(document.getElementById('app')!).render(<App />);
+boot();
+if (location.search.includes('fps')) import('./ui/fps');
