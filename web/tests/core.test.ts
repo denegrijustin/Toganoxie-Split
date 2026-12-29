@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { age, clock, dayTime, full, nearest, pickFrames, stamp } from '../src/lib/time';
 import { alertClass, cToF, kmhToMph, mToMiles, paToHpa, sortAlerts, summarize, windMph, type Alert, type Period } from '../src/lib/nws';
-import { colorToDbz, recolor, safeColor, TABLE } from '../src/lib/ramp';
+import { colorToDbz, halve, recolor, safeColor, TABLE } from '../src/lib/ramp';
 import { search, type Row } from '../src/lib/search';
 import cal from './radar-calibration.json';
 
@@ -45,6 +45,7 @@ describe('radar colors', () => {
   it('matches raw MRMS values within 1 dBZ, for colors with plenty of pixels', () => { const r = rows.filter(x => x[2] >= 1000 && x[1] >= 3); expect(r.length).toBeGreaterThan(40); for (const [c, dbz] of r) expect(Math.abs(colorToDbz(parseInt(c, 16)) - dbz), `${c} is ${dbz}`).toBeLessThanOrEqual(1); });
   it('stays in order through yellow, orange and red', () => { const v = ['ffe200', 'ffce00', 'ffb100', 'ff8e00', 'ff5900', 'ff2300'].map(c => colorToDbz(parseInt(c, 16))); expect(v).toEqual([...v].sort((a, b) => a - b)); expect(v[0]).toBe(40); expect(v[2]).toBe(45); });
   it('round-trips the table', () => { for (const t of TABLE.filter(x => x.dbz >= 0)) { const [r, g, b] = t.c.map(Math.round); expect(Math.abs(colorToDbz(r << 16 | g << 8 | b) - t.dbz)).toBeLessThanOrEqual(1.5); } });
+  it('keeps the strongest echo at half detail, never a weaker one', () => { const abgr = (h: string) => (255 << 24 | parseInt(h.slice(4), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0, weak = abgr('4b76ad'), strong = abgr('ff2300'); expect([...halve(new Uint32Array([weak, weak, 0, 0, strong, 0, 0, weak]), 4, 2)]).toEqual([strong, weak]); expect([...halve(new Uint32Array(4), 2, 2)]).toEqual([0]); });
   it('hides clear pixels and faint echoes, and keeps strong ones', () => { const abgr = (h: string, a = 255) => (a << 24 | parseInt(h.slice(4), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0, px = new Uint32Array([abgr('ffffff', 0), abgr('9fa6b5'), abgr('ff2300')]); recolor(px); expect(px[0]).toBe(0); expect(px[1]).toBe(0); expect(px[2]).toBe(abgr(safeColor(47)!.slice(1))); });
 });
 describe('search', () => {

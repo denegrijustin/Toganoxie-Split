@@ -14,12 +14,29 @@ Measured December 28, 2026 (Central) on the production build: emulated 390x844 p
 | Old frame stays until the new one is ready | Tested with a deliberately lost radar image | Met |
 | Find a place, change layer, move time in 2 taps, both modes | Search 2 taps plus typing; layer 2 taps; time 1 touch | Met in scripted checks. Needs a first-time user |
 
-If a phone shows cached steps over 100 ms or less than 30 fps, the fix is to draw radar at lower detail while the map moves.
+## Update: lower radar detail
+
+**The table above was measured at 1x pixel density. Many phones are 3x, which is far more work, so those numbers were too kind.** At 3x, still with no graphics chip:
+
+| Measure | Before | After |
+|---|---|---|
+| Map usable | 2.5 s | 2.1 s |
+| Cached time step (target 100 ms) | 490 to 559 ms | 104 to 256 ms, **missed** |
+| Uncached radar image | 1.1 to 1.2 s | 0.6 to 0.7 s |
+| Easy/Nerd switch (target 100 ms) | 229 ms | 135 ms, **missed** |
+| Pan and zoom | 5 fps | 10 fps, **not valid without a graphics chip** |
+
+One run each, on the same machine. At 1x density there was no gain: cached steps took 82 to 137 ms.
+
+- **Map drawn at 2x density at most.** This gave nearly all of the speedup. Street names are slightly softer on 3x phones.
+- **Radar at half detail while the map or the time moves**, then full detail once still. Frame time barely changed here, but it sends about 40% less image data to the graphics chip in a pan and 75% less while scrubbing time. Each block keeps its strongest echo, so storms never look weaker. No extra downloads.
+
+A real phone decides whether the targets are met. If they are still missed, the next step is to lower the map's density further on phones that measure slow.
 
 ## Also checked
 
-- 34 gesture and layout checks in both modes (passed three times in a row), 7 failure checks, and 5 Refresh checks.
-- 19 unit tests: units, time zones, valid times, wording, alert order, radar colors, search.
+- 36 gesture and layout checks in both modes, 7 failure checks, and 5 Refresh checks.
+- 20 unit tests: units, time zones, valid times, wording, alert order, radar colors, search.
 - 83 of 83 forecast temperatures match the official weather.gov pages (Olathe, Seattle, Miami, Denver, Boston, Phoenix).
 - All 1,786 zones in the live national alert feed were found in the built-in zone shapes.
 - Radar colors are within 1 dBZ of raw MRMS data from 3 to about 35 dBZ. **50 dBZ and up is unconfirmed**: no storm that strong was active. NOAA's printed legend reads about 2.5 dBZ low, so it is not used.

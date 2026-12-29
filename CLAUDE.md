@@ -54,3 +54,5 @@ Map-first weather site using NOAA data, iOS app later. Easy mode, Nerd mode, and
 - Alert zones: forecast, county and fire zones share similar codes. Use the kind in the `affectedZones` URL.
 - Show times in 12-hour form in the zone of the place. Refresh shows the full date, such as "Monday, Dec 28, 2026, 7:34 PM CST".
 - Never show alerts from a saved copy.
+- Measure speed at 3x pixel density (`tools/check.mjs` default). 1x hides most of a phone's work. Map density is capped at 2x.
+- Radar has a half-detail version for movement. Keep the strongest echo when shrinking, never the average.

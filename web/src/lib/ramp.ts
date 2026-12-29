@@ -40,3 +40,13 @@ export function recolor(px: Uint32Array) {
     px[i] = q;
   }
 }
+/** Half the detail: one pixel for every 2x2 block. The strongest echo wins, so a storm never looks weaker than it is. */
+export function halve(px: Uint32Array, width: number, height: number) {
+  const w = width >> 1, h = height >> 1, out = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = 2 * (y * width + x); let best = 0, top = -99;
+    for (const p of [px[i], px[i + 1], px[i + width], px[i + width + 1]]) if (p >>> 24 >= 128) { if (p === best) continue; const d = colorToDbz((p & 255) << 16 | p & 0xff00 | p >> 16 & 255); if (d > top) { top = d; best = p; } }
+    out[y * w + x] = best;
+  }
+  return out;
+}
